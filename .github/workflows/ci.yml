@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[dev]"
+      - name: Test
+        run: pytest
+      - name: CLI smoke
+        run: |
+          aice --help
+          aice generate-synthetic --env tmaze --n 4 --out /tmp/aice_tmaze.jsonl
+          aice generate-synthetic --env orbital --n 4 --out /tmp/aice_orbital.jsonl
