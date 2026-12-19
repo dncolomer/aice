@@ -1,0 +1,75 @@
+{
+  "version": "0.1.0",
+  "seed": 0,
+  "device": "cpu",
+  "envs": {
+    "tmaze": {
+      "env": "tmaze",
+      "seed": 0,
+      "training": {
+        "free_energy": 0.3483150117099285,
+        "reconstruction": 0.22944508120417595,
+        "kl": 0.47547972574830055,
+        "free_energy_first": 1.5831019133329391,
+        "wall_time_sec": 1.254,
+        "warmup_episodes": 280,
+        "closed_loop_episodes": 40,
+        "replay_size": 320
+      },
+      "evaluation": {
+        "n_episodes": 80,
+        "modes": {
+          "active_inference": {
+            "success_rate": 1.0,
+            "mean_return": 1.0,
+            "cue_seek_rate": 1.0
+          },
+          "random": {
+            "success_rate": 0.4375,
+            "mean_return": 0.0,
+            "cue_seek_rate": 0.2
+          },
+          "pragmatic": {
+            "success_rate": 0.4375,
+            "mean_return": -0.125,
+            "cue_seek_rate": 0.0
+          }
+        }
+      }
+    },
+    "orbital": {
+      "env": "orbital",
+      "seed": 0,
+      "training": {
+        "free_energy": 0.3257029288344913,
+        "reconstruction": 0.2069251901573605,
+        "kl": 0.4751109513971541,
+        "free_energy_first": 1.7603086365593805,
+        "wall_time_sec": 3.255,
+        "warmup_episodes": 300,
+        "closed_loop_episodes": 40,
+        "replay_size": 340
+      },
+      "evaluation": {
+        "n_episodes": 80,
+        "modes": {
+          "active_inference": {
+            "success_rate": 0.6625,
+            "mean_return": 0.6625,
+            "cue_seek_rate": 1.0
+          },
+          "random": {
+            "success_rate": 0.3375,
+            "mean_return": -0.3,
+            "cue_seek_rate": 0.175
+          },
+          "pragmatic": {
+            "success_rate": 0.3375,
+            "mean_return": -0.325,
+            "cue_seek_rate": 0.0
+          }
+        }
+      }
+    }
+  }
+}
