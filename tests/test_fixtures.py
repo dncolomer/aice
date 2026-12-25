@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 
 from aice.categorical import CategoricalAgent, load_model
-from aice.categorical.infer import infer_states, score_policies
+from aice.categorical.infer import enumerate_policies, infer_states, score_policies
 from aice.categorical.math import Mulberry32
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "categorical_v1.json"
@@ -76,3 +76,13 @@ def test_fixture_two_modality_and_rng():
     rng = Mulberry32(fx["rng"]["seed"])
     draws = [rng.random() for _ in fx["rng"]["draws"]]
     np.testing.assert_allclose(draws, fx["rng"]["draws"], atol=tol)
+
+
+def test_fixture_balanced_prune_list():
+    fx = _load()
+    pr = fx["prune"]
+    pols, mode = enumerate_policies(
+        pr["n_actions"], pr["horizon"], pr["max_policies"], pr["seed"]
+    )
+    assert mode == pr["mode"]
+    assert pols == pr["policies"]

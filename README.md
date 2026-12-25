@@ -122,7 +122,7 @@ F = \mathrm{KL}(q(s)\,\|\,p(s)) - \mathbb{E}_q[\log P(o\mid s)]
 
 (product of marginals). One factor is exact Bayes.
 
-**Policy evaluation.** Every action sequence of length `horizon` is scored, unless there are more than `max_policies` (default **256**). Over that cap AICE keeps every one-step policy (the same action repeated) and fills the rest with a seeded sample. That is the documented limit on policy explosion.
+**Policy evaluation.** Every action sequence of length `horizon` is scored when `n_actions ** horizon` fits in `max_policies` (default **256**). Over that cap AICE does **not** build the full `n^H` list. It keeps a set **balanced across first actions** (after masking): each allowed first action gets the same number of continuations (`max_policies // n_first`), always including the repeated-action policy for that action, with the rest drawn by a seeded sampler. First-action probabilities are the unweighted marginal of `q(π)` over that balanced set — not a sampling-weight correction. Leftover slots (`max_policies % n_first`) are unused so the counts stay equal.
 
 For a policy \(\pi = (u_0,\ldots,u_{H-1})\), predicted states and observations are rolled out with \(q(s_{t+1}) = B_{u_t} q(s_t)\) and \(q(o) = A \cdot q(s)\). Negative expected free energy (higher better) is
 
@@ -148,7 +148,11 @@ Each `step` returns beliefs, scored policies with the three EFE parts, the chose
 - Dirichlet counts after one learning update
 - Mulberry32 draws
 
-Regenerate with `python scripts/generate_categorical_fixtures.py` (development only). That script records the pymdp version if pymdp is installed. **Deliberate difference:** pymdp 0.0.5 softmaxes `C` into a probability and then takes `log`; AICE uses `C` as log preference / utility, matching later pymdp and the tensors you already pass in.
+Regenerate with `python scripts/generate_categorical_fixtures.py` (development only).
+
+**Independent pymdp references.** `fixtures/pymdp_inferactively.json` is generated from **inferactively-pymdp 0.0.7.1** (`pymdp.maths`, `pymdp.Agent`), not from AICE. Both languages are tested against those values. **Deliberate difference:** that pymdp release softmaxes `C` then takes `log` for utility; AICE uses `C` as log preference. Tests convert with `log(softmax(C))` so the comparison is still meaningful. State information gain can differ at ~1e-7 because pymdp's `spm_MDP_G` floors likelihood entropy at `exp(-16)` while AICE uses `1e-16`. Observations and actions must be integers (floats such as `1.7` or `NaN` are rejected, not truncated).
+
+Regenerate pymdp numbers with `python scripts/generate_pymdp_reference.py` when `inferactively-pymdp` is installed.
 
 ## Learned world model (Python + PyTorch)
 
@@ -201,7 +205,7 @@ CI runs categorical tests **without** torch, then the full Python suite with CPU
 
 ## Known limits
 
-- Categorical policies are enumerated (or pruned at `max_policies=256`). This is not a deep tree search over continuous actions.
+- Categorical policies are enumerated when they fit in `max_policies` (default 256), otherwise pruned with equal first-action quotas. This is not a deep tree search over continuous actions.
 - Mean-field beliefs ignore posterior correlations between factors.
 - Learning is local Dirichlet updates, not a full Bayesian treatment of every parameter at every horizon.
 - The learned PyTorch world model is a single latent chain, not the factorised JSON model. The two paths do not share parameters.

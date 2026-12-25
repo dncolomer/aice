@@ -1,6 +1,7 @@
 import { Tensor } from "./math.js";
 import { type CategoricalModel } from "./model.js";
 export declare const DEFAULT_MAX_POLICIES = 256;
+export declare function requireInt(value: unknown, name: string): number;
 export declare function parseObservation(obs: number | number[], nModalities: number): number[];
 export declare function factorAction(nControls: number[], action: number): number[];
 export declare function expectedStates(qs: Float64Array[], B: Tensor[], action: number): Float64Array[];
@@ -22,7 +23,7 @@ export interface PolicyScore {
     paramInfoGain: number;
     actionCost: number;
 }
-export declare function enumeratePolicies(nAct: number, horizon: number, maxPolicies?: number, seed?: number): {
+export declare function enumeratePolicies(nAct: number, horizon: number, maxPolicies?: number, seed?: number, availableActions?: number[] | null): {
     policies: number[][];
     mode: "full" | "pruned";
 };

@@ -2,7 +2,12 @@
 
 from aice.categorical.agent import AgentConfig, CategoricalAgent, StepResult
 from aice.categorical.examples import orbital_model, tmaze_model
-from aice.categorical.infer import DEFAULT_MAX_POLICIES, infer_states, score_policies
+from aice.categorical.infer import (
+    DEFAULT_MAX_POLICIES,
+    enumerate_policies,
+    infer_states,
+    score_policies,
+)
 from aice.categorical.model import (
     SCHEMA,
     CategoricalModel,
@@ -22,6 +27,7 @@ __all__ = [
     "ModelError",
     "StepResult",
     "dump_model",
+    "enumerate_policies",
     "infer_states",
     "load_model",
     "model_from_dict",

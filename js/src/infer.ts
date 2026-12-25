@@ -19,11 +19,19 @@ import {
 
 export const DEFAULT_MAX_POLICIES = 256;
 
+export function requireInt(value: unknown, name: string): number {
+  if (typeof value !== "number" || !Number.isInteger(value)) {
+    throw new ModelError(`${name} must be an integer, got ${String(value)}`);
+  }
+  return value;
+}
+
 export function parseObservation(
   obs: number | number[],
   nModalities: number
 ): number[] {
   if (typeof obs === "number") {
+    requireInt(obs, "observation");
     if (nModalities !== 1) {
       throw new ModelError(
         `observation is a single index but the model has ${nModalities} modalities`
@@ -31,15 +39,20 @@ export function parseObservation(
     }
     return [obs];
   }
-  if (obs.length !== nModalities) {
+  if (!Array.isArray(obs)) {
+    throw new ModelError(`observation must be an integer, got ${String(obs)}`);
+  }
+  const seq = obs.map((x, i) => requireInt(x, `observation[${i}]`));
+  if (seq.length !== nModalities) {
     throw new ModelError(
-      `observation has ${obs.length} entries, expected ${nModalities} modalities`
+      `observation has ${seq.length} entries, expected ${nModalities} modalities`
     );
   }
-  return obs.map((x) => x | 0);
+  return seq;
 }
 
 export function factorAction(nControls: number[], action: number): number[] {
+  action = requireInt(action, "action");
   return nControls.map((nU) => {
     if (nU <= 1) return 0;
     if (action < 0 || action >= nU) {
@@ -220,47 +233,104 @@ export interface PolicyScore {
   actionCost: number;
 }
 
+function powerExceeds(base: number, exp: number, cap: number): boolean {
+  if (cap < 0) return true;
+  if (exp <= 0) return 1 > cap;
+  let n = 1;
+  for (let i = 0; i < exp; i++) {
+    n *= base;
+    if (n > cap) return true;
+  }
+  return false;
+}
+
+function sampleUniqueSuffixes(
+  nAct: number,
+  suffixLen: number,
+  k: number,
+  rng: Mulberry32,
+  reserved: number[] | null
+): number[][] {
+  if (k <= 0) return [];
+  if (suffixLen <= 0) return [[]];
+  const out: number[][] = [];
+  const seen = new Set<string>();
+  if (reserved && reserved.length === suffixLen) {
+    seen.add(reserved.join(","));
+    out.push(reserved.slice());
+  }
+  while (out.length < k) {
+    const seq: number[] = [];
+    for (let i = 0; i < suffixLen; i++) seq.push(Math.floor(rng.random() * nAct));
+    const key = seq.join(",");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(seq);
+  }
+  return out;
+}
+
 export function enumeratePolicies(
   nAct: number,
   horizon: number,
   maxPolicies = DEFAULT_MAX_POLICIES,
-  seed = 0
+  seed = 0,
+  availableActions: number[] | null = null
 ): { policies: number[][]; mode: "full" | "pruned" } {
-  horizon = Math.max(1, horizon | 0);
-  nAct = nAct | 0;
-  maxPolicies = Math.max(nAct, maxPolicies | 0);
-  const all: number[][] = [];
-  const rec = (prefix: number[]): void => {
-    if (prefix.length === horizon) {
-      all.push(prefix.slice());
-      return;
+  horizon = Math.max(1, requireInt(horizon, "horizon"));
+  nAct = requireInt(nAct, "n_actions");
+  if (nAct < 1) throw new ModelError("n_actions must be >= 1");
+  let first: number[];
+  if (availableActions == null) {
+    first = Array.from({ length: nAct }, (_, a) => a);
+  } else {
+    const uniq = new Set<number>();
+    for (const a of availableActions) uniq.add(requireInt(a, "available_actions"));
+    first = Array.from(uniq).sort((a, b) => a - b);
+    if (first.length === 0) throw new ModelError("available_actions is empty");
+    for (const a of first) {
+      if (a < 0 || a >= nAct) {
+        throw new ModelError(`masked action ${a} is outside 0..${nAct - 1}`);
+      }
     }
-    for (let a = 0; a < nAct; a++) {
-      prefix.push(a);
-      rec(prefix);
-      prefix.pop();
-    }
-  };
-  rec([]);
-  if (all.length <= maxPolicies) return { policies: all, mode: "full" };
-  const kept: number[][] = [];
-  const seen = new Set<string>();
-  for (let a = 0; a < nAct; a++) {
-    const pol = Array(horizon).fill(a);
-    kept.push(pol);
-    seen.add(pol.join(","));
   }
-  const rest = all.filter((p) => !seen.has(p.join(",")));
+  const nFirst = first.length;
+  maxPolicies = Math.max(nFirst, requireInt(maxPolicies, "max_policies"));
+  const suffixLen = horizon - 1;
+  if (suffixLen === 0) {
+    return { policies: first.map((a) => [a]), mode: "full" };
+  }
+  const perActionCap = Math.floor(maxPolicies / nFirst);
+  if (!powerExceeds(nAct, suffixLen, perActionCap)) {
+    const suffixCount = nAct ** suffixLen;
+    if (nFirst * suffixCount <= maxPolicies) {
+      const suffixes: number[][] = [];
+      const rec = (prefix: number[]): void => {
+        if (prefix.length === suffixLen) {
+          suffixes.push(prefix.slice());
+          return;
+        }
+        for (let a = 0; a < nAct; a++) {
+          prefix.push(a);
+          rec(prefix);
+          prefix.pop();
+        }
+      };
+      rec([]);
+      const policies: number[][] = [];
+      for (const a0 of first) {
+        for (const suf of suffixes) policies.push([a0, ...suf]);
+      }
+      return { policies, mode: "full" };
+    }
+  }
   const rng = new Mulberry32((seed ^ 0xa5a5a5a5) >>> 0);
-  for (let i = rest.length - 1; i > 0; i--) {
-    const j = Math.floor(rng.random() * (i + 1));
-    const tmp = rest[i];
-    rest[i] = rest[j];
-    rest[j] = tmp;
-  }
-  for (const p of rest) {
-    if (kept.length >= maxPolicies) break;
-    kept.push(p);
+  const quota = Math.max(1, Math.floor(maxPolicies / nFirst));
+  const kept: number[][] = [];
+  for (const a0 of first) {
+    const reserved = Array(suffixLen).fill(a0);
+    const suffixes = sampleUniqueSuffixes(nAct, suffixLen, quota, rng, reserved);
+    for (const suf of suffixes) kept.push([a0, ...suf]);
   }
   return { policies: kept, mode: "pruned" };
 }
@@ -277,20 +347,13 @@ export function scorePolicies(
   }
 ): PolicyScore[] {
   const nAct = nActions(model);
-  let { policies } = enumeratePolicies(nAct, opts.horizon, opts.maxPolicies, opts.seed);
-  if (opts.availableActions) {
-    const allow = new Set(opts.availableActions);
-    if (allow.size === 0) throw new ModelError("available_actions is empty");
-    for (const a of allow) {
-      if (a < 0 || a >= nAct) {
-        throw new ModelError(`masked action ${a} is outside 0..${nAct - 1}`);
-      }
-    }
-    policies = policies.filter((p) => allow.has(p[0]));
-    if (policies.length === 0) {
-      throw new ModelError("no policies remain after action masking");
-    }
-  }
+  const { policies } = enumeratePolicies(
+    nAct,
+    opts.horizon,
+    opts.maxPolicies,
+    opts.seed,
+    opts.availableActions
+  );
   const costs = model.actionCosts ?? new Float64Array(nAct);
   return policies.map((pol) => {
     let q: Float64Array[] = qs.map((x) => Float64Array.from(x));

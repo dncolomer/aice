@@ -12,7 +12,7 @@ from aice.categorical import (
     orbital_model,
     tmaze_model,
 )
-from aice.categorical.infer import infer_states, score_policies
+from aice.categorical.infer import enumerate_policies, infer_states, score_policies
 from aice.categorical.math import Mulberry32
 
 
@@ -129,3 +129,75 @@ def test_policy_scores_have_parts():
     )
     assert len(scores) == 16
     assert all(math.isfinite(s.efe) for s in scores)
+
+
+def _identity_action_model(n_actions: int):
+    n = 2
+    A = np.eye(n).tolist()
+    B = np.stack([np.eye(n)] * n_actions, axis=-1).tolist()
+    return load_model(
+        {
+            "schema": "aice.categorical.v1",
+            "state_factors": [{"name": "s", "n": n}],
+            "observation_modalities": [{"name": "o", "n": n}],
+            "A": [A],
+            "B": [B],
+            "C": [[0.0, 0.0]],
+            "D": [[0.5, 0.5]],
+        }
+    )
+
+
+def test_pruned_policies_balanced_and_uniform_first_action():
+    n_act, horizon, cap = 4, 5, 12
+    pols, mode = enumerate_policies(n_act, horizon, cap, seed=0)
+    assert mode == "pruned"
+    quota = cap // n_act
+    assert len(pols) == n_act * quota
+    counts = [0] * n_act
+    for p in pols:
+        counts[p[0]] += 1
+        assert len(p) == horizon
+    assert counts == [quota] * n_act
+    for a in range(n_act):
+        assert [a] * horizon in pols
+
+    agent = CategoricalAgent(
+        _identity_action_model(n_act), seed=0, horizon=horizon, max_policies=cap
+    )
+    result = agent.step(0)
+    assert result.action_probs == pytest.approx([1.0 / n_act] * n_act, abs=1e-12)
+
+
+def test_pruned_15_actions_horizon_6_is_cheap():
+    import time
+
+    t0 = time.perf_counter()
+    pols, mode = enumerate_policies(15, 6, 256, seed=0)
+    enumerate_ms = (time.perf_counter() - t0) * 1000
+    assert mode == "pruned"
+    assert len(pols) == 15 * (256 // 15)
+    assert enumerate_ms < 200.0
+
+    agent = CategoricalAgent(
+        _identity_action_model(15), seed=0, horizon=6, max_policies=256
+    )
+    t1 = time.perf_counter()
+    result = agent.step(0)
+    step_s = time.perf_counter() - t1
+    assert step_s < 2.0
+    assert result.action_probs == pytest.approx([1.0 / 15] * 15, abs=1e-12)
+
+
+def test_rejects_non_integer_observation_and_action():
+    agent = CategoricalAgent(tmaze_model(), horizon=1)
+    with pytest.raises(ModelError, match="integer"):
+        agent.step(1.7)
+    with pytest.raises(ModelError, match="integer"):
+        agent.step(float("nan"))
+    with pytest.raises(ModelError, match="integer"):
+        agent.step([0.0])
+    with pytest.raises(ModelError, match="integer"):
+        agent.step(0, available_actions=[1.7])
+    with pytest.raises(ModelError, match="integer"):
+        agent.step(True)

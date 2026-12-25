@@ -23,7 +23,7 @@ jobs:
           pip install numpy pytest
           pip install -e .
           python -c "import torch" && exit 1 || true
-          pytest tests/test_categorical.py tests/test_fixtures.py tests/test_no_torch.py tests/test_schema.py tests/test_envs.py
+          pytest tests/test_categorical.py tests/test_fixtures.py tests/test_pymdp_reference.py tests/test_no_torch.py tests/test_schema.py tests/test_envs.py
       - name: Install CPU torch
         run: |
           pip install torch --index-url https://download.pytorch.org/whl/cpu

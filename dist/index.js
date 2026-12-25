@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.Mulberry32 = exports.Tensor = exports.orbitalModel = exports.tmazeModel = exports.enumeratePolicies = exports.scorePolicies = exports.inferStates = exports.DEFAULT_MAX_POLICIES = exports.nActions = exports.copyModel = exports.modelToDict = exports.modelFromDict = exports.loadModel = exports.ModelError = exports.SCHEMA = exports.CategoricalAgent = void 0;
+exports.softmax = exports.Mulberry32 = exports.Tensor = exports.orbitalModel = exports.tmazeModel = exports.learnDirichlet = exports.paramInfoGainB = exports.paramInfoGainA = exports.stateInfoGain = exports.expectedUtility = exports.expectedObs = exports.expectedStates = exports.requireInt = exports.enumeratePolicies = exports.scorePolicies = exports.inferStates = exports.DEFAULT_MAX_POLICIES = exports.nActions = exports.copyModel = exports.modelToDict = exports.modelFromDict = exports.loadModel = exports.ModelError = exports.SCHEMA = exports.CategoricalAgent = void 0;
 var agent_js_1 = require("./agent.js");
 Object.defineProperty(exports, "CategoricalAgent", { enumerable: true, get: function () { return agent_js_1.CategoricalAgent; } });
 var model_js_1 = require("./model.js");
@@ -16,9 +16,18 @@ Object.defineProperty(exports, "DEFAULT_MAX_POLICIES", { enumerable: true, get: 
 Object.defineProperty(exports, "inferStates", { enumerable: true, get: function () { return infer_js_1.inferStates; } });
 Object.defineProperty(exports, "scorePolicies", { enumerable: true, get: function () { return infer_js_1.scorePolicies; } });
 Object.defineProperty(exports, "enumeratePolicies", { enumerable: true, get: function () { return infer_js_1.enumeratePolicies; } });
+Object.defineProperty(exports, "requireInt", { enumerable: true, get: function () { return infer_js_1.requireInt; } });
+Object.defineProperty(exports, "expectedStates", { enumerable: true, get: function () { return infer_js_1.expectedStates; } });
+Object.defineProperty(exports, "expectedObs", { enumerable: true, get: function () { return infer_js_1.expectedObs; } });
+Object.defineProperty(exports, "expectedUtility", { enumerable: true, get: function () { return infer_js_1.expectedUtility; } });
+Object.defineProperty(exports, "stateInfoGain", { enumerable: true, get: function () { return infer_js_1.stateInfoGain; } });
+Object.defineProperty(exports, "paramInfoGainA", { enumerable: true, get: function () { return infer_js_1.paramInfoGainA; } });
+Object.defineProperty(exports, "paramInfoGainB", { enumerable: true, get: function () { return infer_js_1.paramInfoGainB; } });
+Object.defineProperty(exports, "learnDirichlet", { enumerable: true, get: function () { return infer_js_1.learnDirichlet; } });
 var examples_js_1 = require("./examples.js");
 Object.defineProperty(exports, "tmazeModel", { enumerable: true, get: function () { return examples_js_1.tmazeModel; } });
 Object.defineProperty(exports, "orbitalModel", { enumerable: true, get: function () { return examples_js_1.orbitalModel; } });
 var math_js_1 = require("./math.js");
 Object.defineProperty(exports, "Tensor", { enumerable: true, get: function () { return math_js_1.Tensor; } });
 Object.defineProperty(exports, "Mulberry32", { enumerable: true, get: function () { return math_js_1.Mulberry32; } });
+Object.defineProperty(exports, "softmax", { enumerable: true, get: function () { return math_js_1.softmax; } });

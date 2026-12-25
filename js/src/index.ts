@@ -16,6 +16,14 @@ export {
   inferStates,
   scorePolicies,
   enumeratePolicies,
+  requireInt,
+  expectedStates,
+  expectedObs,
+  expectedUtility,
+  stateInfoGain,
+  paramInfoGainA,
+  paramInfoGainB,
+  learnDirichlet,
 } from "./infer.js";
 export { tmazeModel, orbitalModel } from "./examples.js";
-export { Tensor, Mulberry32 } from "./math.js";
+export { Tensor, Mulberry32, softmax } from "./math.js";

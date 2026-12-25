@@ -24,14 +24,25 @@ from aice.categorical.model import CategoricalModel, ModelError
 DEFAULT_MAX_POLICIES = 256
 
 
+def require_int(value: object, name: str) -> int:
+    """Reject anything that is not an integer index (no float truncation)."""
+    if isinstance(value, (bool, np.bool_)):
+        raise ModelError(f"{name} must be an integer, got {value!r}")
+    if isinstance(value, (int, np.integer)):
+        return int(value)
+    raise ModelError(f"{name} must be an integer, got {value!r}")
+
+
 def parse_observation(obs: int | Sequence[int], n_modalities: int) -> list[int]:
-    if isinstance(obs, (int, np.integer)):
+    if isinstance(obs, (int, np.integer)) and not isinstance(obs, (bool, np.bool_)):
         if n_modalities != 1:
             raise ModelError(
                 f"observation is a single index but the model has {n_modalities} modalities"
             )
         return [int(obs)]
-    seq = [int(x) for x in obs]
+    if isinstance(obs, (str, bytes)) or not isinstance(obs, Sequence):
+        raise ModelError(f"observation must be an integer, got {obs!r}")
+    seq = [require_int(x, f"observation[{i}]") for i, x in enumerate(obs)]
     if len(seq) != n_modalities:
         raise ModelError(
             f"observation has {len(seq)} entries, expected {n_modalities} modalities"
@@ -41,6 +52,7 @@ def parse_observation(obs: int | Sequence[int], n_modalities: int) -> list[int]:
 
 def factor_action(n_controls: Sequence[int], action: int) -> list[int]:
     """Map a global action index onto each factor's control index."""
+    action = require_int(action, "action")
     out: list[int] = []
     for n_u in n_controls:
         if n_u <= 1:
@@ -48,7 +60,7 @@ def factor_action(n_controls: Sequence[int], action: int) -> list[int]:
         else:
             if action < 0 or action >= n_u:
                 raise ModelError(f"action {action} is outside 0..{n_u - 1}")
-            out.append(int(action))
+            out.append(action)
     return out
 
 
@@ -165,43 +177,103 @@ class PolicyScore:
     action_cost: float
 
 
+def _power_exceeds(base: int, exp: int, cap: int) -> bool:
+    """True if ``base ** exp > cap``, without computing a huge integer."""
+    if cap < 0:
+        return True
+    if exp <= 0:
+        return 1 > cap
+    n = 1
+    for _ in range(exp):
+        n *= base
+        if n > cap:
+            return True
+    return False
+
+
+def _sample_unique_suffixes(
+    n_actions: int,
+    suffix_len: int,
+    k: int,
+    rng: object,
+    reserved: tuple[int, ...] | None,
+) -> list[list[int]]:
+    """``k`` distinct suffixes; never lists the full ``n_actions ** suffix_len`` set."""
+    if k <= 0:
+        return []
+    if suffix_len <= 0:
+        return [[]]
+    out: list[list[int]] = []
+    seen: set[tuple[int, ...]] = set()
+    if reserved is not None and len(reserved) == suffix_len:
+        seen.add(reserved)
+        out.append(list(reserved))
+    while len(out) < k:
+        seq = tuple(int(rng.random() * n_actions) for _ in range(suffix_len))  # type: ignore[union-attr]
+        if seq in seen:
+            continue
+        seen.add(seq)
+        out.append(list(seq))
+    return out
+
+
 def enumerate_policies(
     n_actions: int,
     horizon: int,
     max_policies: int = DEFAULT_MAX_POLICIES,
     seed: int = 0,
+    available_actions: Sequence[int] | None = None,
 ) -> tuple[list[list[int]], str]:
-    """All length-``horizon`` action sequences, or a documented pruned subset.
+    """Action sequences of length ``horizon``, pruned without listing ``n^H`` policies.
 
-    If ``n_actions ** horizon`` exceeds ``max_policies``, keep every one-step
-    policy (the same action repeated) and fill the rest with a seeded sample of
-    the remaining sequences. This is the cap that stops policy explosion.
+    If the full set fits in ``max_policies``, every sequence is kept (``full``).
+    Otherwise the kept set is **balanced across first actions** (after masking):
+    each allowed first action gets the same number of continuations (plus at most
+    one leftover), always including the repeated-action policy for that first
+    action. First-action probabilities are then the unweighted marginal of
+    ``q(π)`` over that balanced set — no extra sampling-weight correction.
     """
     horizon = max(1, int(horizon))
     n_actions = int(n_actions)
-    max_policies = max(n_actions, int(max_policies))
-    total = n_actions**horizon
-    all_pols = [list(p) for p in itertools.product(range(n_actions), repeat=horizon)]
-    if total <= max_policies:
-        return all_pols, "full"
-    kept: list[list[int]] = []
-    seen: set[tuple[int, ...]] = set()
-    for a in range(n_actions):
-        pol = tuple([a] * horizon)
-        kept.append(list(pol))
-        seen.add(pol)
-    rest = [p for p in all_pols if tuple(p) not in seen]
-    # Seeded Fisher–Yates using Mulberry32 via local import to avoid cycles.
+    if n_actions < 1:
+        raise ModelError("n_actions must be >= 1")
+    if available_actions is None:
+        first = list(range(n_actions))
+    else:
+        first = sorted({require_int(a, "available_actions") for a in available_actions})
+        if not first:
+            raise ModelError("available_actions is empty")
+        for a in first:
+            if a < 0 or a >= n_actions:
+                raise ModelError(f"masked action {a} is outside 0..{n_actions - 1}")
+    n_first = len(first)
+    max_policies = max(n_first, int(max_policies))
+    suffix_len = horizon - 1
+    if suffix_len == 0:
+        return [[a] for a in first], "full"
+    # Full set fits iff n_first * n^{H-1} <= max_policies.
+    per_action_cap = max_policies // n_first
+    if not _power_exceeds(n_actions, suffix_len, per_action_cap):
+        suffix_count = n_actions**suffix_len
+        if n_first * suffix_count <= max_policies:
+            return [
+                [a0, *suf]
+                for a0 in first
+                for suf in itertools.product(range(n_actions), repeat=suffix_len)
+            ], "full"
+
     from aice.categorical.math import Mulberry32
 
     rng = Mulberry32(seed ^ 0xA5A5A5A5)
-    for i in range(len(rest) - 1, 0, -1):
-        j = int(rng.random() * (i + 1))
-        rest[i], rest[j] = rest[j], rest[i]
-    for p in rest:
-        if len(kept) >= max_policies:
-            break
-        kept.append(p)
+    # Equal quota per first action so the unweighted q(π) marginal stays
+    # unbiased when every kept policy scores the same. Remainder slots unused.
+    quota = max(1, max_policies // n_first)
+    kept: list[list[int]] = []
+    for a0 in first:
+        reserved = tuple([a0] * suffix_len)
+        suffixes = _sample_unique_suffixes(n_actions, suffix_len, quota, rng, reserved)
+        for suf in suffixes:
+            kept.append([a0, *suf])
     return kept, "pruned"
 
 
@@ -215,17 +287,9 @@ def score_policies(
     available_actions: Sequence[int] | None,
 ) -> list[PolicyScore]:
     n_actions = model.n_actions
-    policies, _ = enumerate_policies(n_actions, horizon, max_policies, seed)
-    if available_actions is not None:
-        allow = set(int(a) for a in available_actions)
-        if not allow:
-            raise ModelError("available_actions is empty")
-        for a in allow:
-            if a < 0 or a >= n_actions:
-                raise ModelError(f"masked action {a} is outside 0..{n_actions - 1}")
-        policies = [p for p in policies if p[0] in allow]
-        if not policies:
-            raise ModelError("no policies remain after action masking")
+    policies, _ = enumerate_policies(
+        n_actions, horizon, max_policies, seed, available_actions
+    )
 
     costs = (
         as_f64(model.action_costs)
