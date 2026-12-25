@@ -16,7 +16,6 @@ from pathlib import Path
 from typing import Any
 
 from aice.data.schema import SCHEMA_VERSION, TrajectoryRecord, TrajectoryStep
-from aice.synthetic.generate import generate_synthetic
 
 XAI_CHAT_URL = "https://api.x.ai/v1/chat/completions"
 DEFAULT_MODEL = "grok-3"
@@ -27,8 +26,7 @@ scenarios for the AICE engine. Return a JSON object with keys:
 env_name (tmaze or orbital), n_episodes (int), notes (string),
 and episodes: a list of objects with episode_id, hidden_context (int),
 success (bool), steps: [{t, observation, action, reward, done}].
-Keep observations and actions as non-negative integers. Do not include
-spoilers about Observatory-K or any commercial game content. Invent only
+Keep observations and actions as non-negative integers. Invent only
 synthetic diagnostic rollouts."""
 
 
@@ -72,6 +70,8 @@ class GrokSyntheticGenerator:
     def _generate_offline(
         self, env_name: str, n: int, seed: int
     ) -> list[TrajectoryRecord]:
+        from aice.synthetic.generate import generate_synthetic
+
         records = generate_synthetic(env_name=env_name, n=n, seed=seed, policy="random")
         for rec in records:
             rec.source = f"grok-offline:{env_name}"

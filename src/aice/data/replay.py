@@ -3,7 +3,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 import numpy as np
-import torch
 
 from aice.data.schema import TrajectoryRecord
 
@@ -56,8 +55,10 @@ class ReplayBuffer:
         self,
         batch_size: int,
         rng: np.random.Generator,
-        device: torch.device,
-    ) -> dict[str, torch.Tensor]:
+        device: object,
+    ) -> dict[str, object]:
+        import torch
+
         if not self.trajectories:
             raise ValueError("replay buffer is empty")
         idx = rng.integers(0, len(self.trajectories), size=batch_size)

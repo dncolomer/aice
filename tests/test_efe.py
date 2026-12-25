@@ -1,3 +1,6 @@
+import pytest
+
+pytest.importorskip("torch")
 import torch
 
 from aice.envs.tmaze import DiagnosticTMazeEnv

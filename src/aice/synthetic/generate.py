@@ -2,10 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from aice.agent import PolicyMode
-from aice.config import AICEConfig
 from aice.data.schema import SCHEMA_VERSION, TrajectoryRecord, TrajectoryStep
-from aice.engine import AICE
 from aice.envs import make_env
 
 
@@ -16,6 +13,10 @@ def generate_synthetic(
     out_path: str | Path | None = None,
     policy: str = "random",
 ) -> list[TrajectoryRecord]:
+    from aice.agent import PolicyMode
+    from aice.config import AICEConfig
+    from aice.engine import AICE
+
     env = make_env(env_name, seed=seed)
     engine = AICE(env, AICEConfig(seed=seed))
     mode = PolicyMode(policy)

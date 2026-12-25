@@ -6,9 +6,6 @@ from pathlib import Path
 
 from aice import __version__
 from aice.config import TrainConfig
-from aice.synthetic.generate import generate_synthetic
-from aice.synthetic.grok_generator import GrokSyntheticGenerator
-from aice.train import run_benchmark, run_training
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -56,6 +53,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.command == "train":
+        from aice.train import run_benchmark, run_training
+
         if args.env == "all":
             payload = run_benchmark(seed=args.seed, out_path=args.benchmark)
         else:
@@ -88,6 +87,9 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(report, indent=2))
         return 0
     if args.command == "generate-synthetic":
+        from aice.synthetic.generate import generate_synthetic
+        from aice.synthetic.grok_generator import GrokSyntheticGenerator
+
         if args.grok:
             recs = GrokSyntheticGenerator().generate(
                 env_name=args.env, n=args.n, seed=args.seed, out_path=args.out
