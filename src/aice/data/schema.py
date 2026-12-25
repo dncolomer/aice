@@ -1,7 +1,7 @@
 """Typed JSONL trajectory schema for AICE synthetic and gameplay data.
 
-This is the contract used by synthetic generators, the Grok hook, replay
-training, and the Observatory-K ingestion plan. Keep field names stable.
+This is the contract used by synthetic generators, the Grok hook, and replay
+training. Keep field names stable.
 """
 
 from __future__ import annotations

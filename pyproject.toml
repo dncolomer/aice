@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "aice"
-version = "0.1.0"
-description = "Active Inference Cognitive Engine: a learned variational free-energy agent for partially observable diagnostic tasks."
+version = "0.2.0"
+description = "Active Inference Cognitive Engine: caller-supplied categorical inference and an optional learned world model."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -21,11 +21,12 @@ classifiers = [
 ]
 dependencies = [
   "numpy>=1.24",
-  "torch>=2.1",
 ]
 
 [project.optional-dependencies]
+torch = ["torch>=2.1"]
 dev = ["pytest>=7.4"]
+learn = ["torch>=2.1"]
 
 [project.scripts]
 aice = "aice.cli:main"

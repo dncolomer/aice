@@ -16,8 +16,7 @@ class OrbitalDiagnosticEnv:
     A hidden subsystem fault (thermal, attitude, or power) must be identified
     at the diagnostic array before a committed repair. Repairing the wrong
     bay fails the episode. Epistemic value of the diagnostic observation is
-    required for reliable success. The setting is synthetic and spoiler-free
-    relative to Observatory-K.
+    required for reliable success.
     """
 
     name = "orbital"

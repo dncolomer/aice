@@ -1,3 +1,5 @@
+import pytest
+
 from aice.cli import build_parser, main
 
 
@@ -10,6 +12,7 @@ def test_parser_subcommands():
 
 
 def test_generate_synthetic_cli(tmp_path):
+    pytest.importorskip("torch")
     out = tmp_path / "s.jsonl"
     rc = main(
         [

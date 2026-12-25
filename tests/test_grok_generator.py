@@ -1,10 +1,13 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from aice.synthetic.grok_generator import GrokSyntheticGenerator, XAI_CHAT_URL
 
 
 def test_offline_fallback_without_api_key(tmp_path: Path, monkeypatch):
+    pytest.importorskip("torch")
     monkeypatch.delenv("XAI_API_KEY", raising=False)
     gen = GrokSyntheticGenerator()
     assert gen.online is False
