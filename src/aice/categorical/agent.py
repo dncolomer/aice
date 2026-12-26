@@ -18,6 +18,10 @@ from aice.categorical.infer import (
     score_policies,
 )
 from aice.categorical.math import Mulberry32, as_f64, softmax
+from aice.categorical.phenotype import (
+    ComputationalPhenotype,
+    resolve_phenotype,
+)
 from aice.categorical.model import (
     CategoricalModel,
     ModelError,
@@ -44,12 +48,16 @@ class AgentConfig:
     seed: int = 0
     horizon: int = 1
     policy_precision: float = 16.0
+    epistemic_weight: float = 1.0
+    pragmatic_weight: float = 1.0
+    habit_prior_strength: float = 1.0
     action_temperature: float = 0.0
     learning: bool = False
     learning_rate: float = 1.0
     forget: float = 0.0
     max_policies: int = DEFAULT_MAX_POLICIES
     inference_iterations: int = 16
+    phenotype_id: str | None = None
 
 
 class CategoricalAgent:
@@ -62,7 +70,24 @@ class CategoricalAgent:
         **kwargs: Any,
     ) -> None:
         self.model = copy_model(model)
-        cfg = config or AgentConfig()
+        phenotype_spec = kwargs.pop("phenotype", None)
+        if phenotype_spec is not None and config is None:
+            p = resolve_phenotype(phenotype_spec)
+            cfg = AgentConfig(
+                horizon=p.horizon,
+                policy_precision=p.policy_precision,
+                epistemic_weight=p.epistemic_weight,
+                pragmatic_weight=p.pragmatic_weight,
+                habit_prior_strength=p.habit_prior_strength,
+                action_temperature=p.action_temperature,
+                inference_iterations=p.inference_iterations,
+                phenotype_id=p.id,
+            )
+        else:
+            cfg = config or AgentConfig()
+            if phenotype_spec is not None:
+                p = resolve_phenotype(phenotype_spec)
+                cfg.phenotype_id = p.id
         for k, v in kwargs.items():
             if not hasattr(cfg, k):
                 raise ModelError(f"unknown agent option {k!r}")
@@ -179,11 +204,13 @@ class CategoricalAgent:
             seed=self.config.seed,
             learn_params=self.config.learning,
             available_actions=available_actions,
+            epistemic_weight=self.config.epistemic_weight,
+            pragmatic_weight=self.config.pragmatic_weight,
         )
         e = policy_prior(self.model, [s.actions for s in scores])
         logits = self.config.policy_precision * np.array(
             [s.neg_efe for s in scores], dtype=np.float64
-        ) + np.log(e + 1e-16)
+        ) + self.config.habit_prior_strength * np.log(e + 1e-16)
         q_pi = softmax(logits)
 
         n_actions = self.model.n_actions
@@ -220,7 +247,11 @@ class CategoricalAgent:
             "state_info_gain": best.state_info_gain,
             "param_info_gain": best.param_info_gain,
             "policy_precision": self.config.policy_precision,
+            "epistemic_weight": self.config.epistemic_weight,
+            "pragmatic_weight": self.config.pragmatic_weight,
+            "habit_prior_strength": self.config.habit_prior_strength,
             "action_temperature": temp,
+            **({"phenotype_id": self.config.phenotype_id} if self.config.phenotype_id else {}),
             "n_policies": len(scores),
             "max_policies": self.config.max_policies,
             "horizon": self.config.horizon,
@@ -268,12 +299,16 @@ class CategoricalAgent:
                 "seed": self.config.seed,
                 "horizon": self.config.horizon,
                 "policy_precision": self.config.policy_precision,
+                "epistemic_weight": self.config.epistemic_weight,
+                "pragmatic_weight": self.config.pragmatic_weight,
+                "habit_prior_strength": self.config.habit_prior_strength,
                 "action_temperature": self.config.action_temperature,
                 "learning": self.config.learning,
                 "learning_rate": self.config.learning_rate,
                 "forget": self.config.forget,
                 "max_policies": self.config.max_policies,
                 "inference_iterations": self.config.inference_iterations,
+                **({"phenotype_id": self.config.phenotype_id} if self.config.phenotype_id else {}),
             },
             "beliefs": [q.tolist() for q in self.beliefs],
             "last_action": self._last_action,

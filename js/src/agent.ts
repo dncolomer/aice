@@ -19,29 +19,42 @@ import {
   modelToDict,
   nActions,
 } from "./model.js";
+import {
+  type ComputationalPhenotype,
+  type ComputationalPhenotypeId,
+  resolvePhenotype,
+} from "./phenotype.js";
 
 export interface AgentConfig {
   seed?: number;
   horizon?: number;
   policyPrecision?: number;
+  epistemicWeight?: number;
+  pragmaticWeight?: number;
+  habitPriorStrength?: number;
   actionTemperature?: number;
   learning?: boolean;
   learningRate?: number;
   forget?: number;
   maxPolicies?: number;
   inferenceIterations?: number;
+  phenotype?: ComputationalPhenotype | ComputationalPhenotypeId | string;
 }
 
 export interface ResolvedConfig {
   seed: number;
   horizon: number;
   policyPrecision: number;
+  epistemicWeight: number;
+  pragmaticWeight: number;
+  habitPriorStrength: number;
   actionTemperature: number;
   learning: boolean;
   learningRate: number;
   forget: number;
   maxPolicies: number;
   inferenceIterations: number;
+  phenotypeId?: string;
 }
 
 export interface PolicyRecord {
@@ -66,16 +79,21 @@ export interface StepResult {
 }
 
 function resolveConfig(cfg: AgentConfig = {}): ResolvedConfig {
+  const pheno = cfg.phenotype !== undefined ? resolvePhenotype(cfg.phenotype) : undefined;
   return {
     seed: cfg.seed ?? 0,
-    horizon: cfg.horizon ?? 1,
-    policyPrecision: cfg.policyPrecision ?? 16,
-    actionTemperature: cfg.actionTemperature ?? 0,
+    horizon: cfg.horizon ?? pheno?.horizon ?? 1,
+    policyPrecision: cfg.policyPrecision ?? pheno?.policyPrecision ?? 16,
+    epistemicWeight: cfg.epistemicWeight ?? pheno?.epistemicWeight ?? 1,
+    pragmaticWeight: cfg.pragmaticWeight ?? pheno?.pragmaticWeight ?? 1,
+    habitPriorStrength: cfg.habitPriorStrength ?? pheno?.habitPriorStrength ?? 1,
+    actionTemperature: cfg.actionTemperature ?? pheno?.actionTemperature ?? 0,
     learning: cfg.learning ?? false,
     learningRate: cfg.learningRate ?? 1,
     forget: cfg.forget ?? 0,
     maxPolicies: cfg.maxPolicies ?? DEFAULT_MAX_POLICIES,
-    inferenceIterations: cfg.inferenceIterations ?? 16,
+    inferenceIterations: cfg.inferenceIterations ?? pheno?.inferenceIterations ?? 16,
+    ...(pheno ? { phenotypeId: pheno.id } : {}),
   };
 }
 
@@ -174,14 +192,19 @@ export class CategoricalAgent {
       seed: this.config.seed,
       learnParams: this.config.learning,
       availableActions: availableActions ?? null,
+      epistemicWeight: this.config.epistemicWeight,
+      pragmaticWeight: this.config.pragmaticWeight,
     });
     const e = policyPrior(
       this.model,
       scores.map((s) => s.actions)
     );
     const logits = new Float64Array(scores.length);
+    const habitWeight = this.config.habitPriorStrength;
     for (let i = 0; i < scores.length; i++) {
-      logits[i] = this.config.policyPrecision * scores[i].negEfe + Math.log(e[i] + 1e-16);
+      logits[i] =
+        this.config.policyPrecision * scores[i].negEfe +
+        habitWeight * Math.log(e[i] + 1e-16);
     }
     const qPi = softmax(logits);
     const nAct = nActions(this.model);
@@ -224,7 +247,11 @@ export class CategoricalAgent {
       state_info_gain: best.stateInfoGain,
       param_info_gain: best.paramInfoGain,
       policy_precision: this.config.policyPrecision,
+      epistemic_weight: this.config.epistemicWeight,
+      pragmatic_weight: this.config.pragmaticWeight,
+      habit_prior_strength: this.config.habitPriorStrength,
       action_temperature: temp,
+      ...(this.config.phenotypeId ? { phenotype_id: this.config.phenotypeId } : {}),
       n_policies: scores.length,
       max_policies: this.config.maxPolicies,
       horizon: this.config.horizon,
@@ -254,12 +281,16 @@ export class CategoricalAgent {
         seed: this.config.seed,
         horizon: this.config.horizon,
         policy_precision: this.config.policyPrecision,
+        epistemic_weight: this.config.epistemicWeight,
+        pragmatic_weight: this.config.pragmaticWeight,
+        habit_prior_strength: this.config.habitPriorStrength,
         action_temperature: this.config.actionTemperature,
         learning: this.config.learning,
         learning_rate: this.config.learningRate,
         forget: this.config.forget,
         max_policies: this.config.maxPolicies,
         inference_iterations: this.config.inferenceIterations,
+        ...(this.config.phenotypeId ? { phenotype_id: this.config.phenotypeId } : {}),
       },
       beliefs: this.beliefs.map((q) => Array.from(q)),
       last_action: this.lastAction,
@@ -274,17 +305,22 @@ export class CategoricalAgent {
     const model = modelFromDict(data.model as ModelJson);
     const raw = data.config as Record<string, unknown>;
     const cfg: AgentConfig = {
-      seed: Number(raw.seed ?? raw.seed),
-      horizon: Number(raw.horizon),
-      policyPrecision: Number(raw.policyPrecision ?? raw.policy_precision),
-      actionTemperature: Number(raw.actionTemperature ?? raw.action_temperature),
+      seed: Number(raw.seed ?? 0),
+      horizon: Number(raw.horizon ?? 1),
+      policyPrecision: Number(raw.policyPrecision ?? raw.policy_precision ?? 16),
+      epistemicWeight: Number(raw.epistemicWeight ?? raw.epistemic_weight ?? 1),
+      pragmaticWeight: Number(raw.pragmaticWeight ?? raw.pragmatic_weight ?? 1),
+      habitPriorStrength: Number(raw.habitPriorStrength ?? raw.habit_prior_strength ?? 1),
+      actionTemperature: Number(raw.actionTemperature ?? raw.action_temperature ?? 0),
       learning: Boolean(raw.learning),
-      learningRate: Number(raw.learningRate ?? raw.learning_rate),
-      forget: Number(raw.forget),
-      maxPolicies: Number(raw.maxPolicies ?? raw.max_policies),
-      inferenceIterations: Number(raw.inferenceIterations ?? raw.inference_iterations),
+      learningRate: Number(raw.learningRate ?? raw.learning_rate ?? 1),
+      forget: Number(raw.forget ?? 0),
+      maxPolicies: Number(raw.maxPolicies ?? raw.max_policies ?? DEFAULT_MAX_POLICIES),
+      inferenceIterations: Number(raw.inferenceIterations ?? raw.inference_iterations ?? 16),
     };
     const agent = new CategoricalAgent(model, cfg);
+    const pid = (raw.phenotypeId ?? raw.phenotype_id) as string | undefined;
+    if (pid) agent.config.phenotypeId = pid;
     agent.beliefs = (data.beliefs as number[][]).map((q) => Float64Array.from(q));
     agent.lastAction = (data.lastAction ?? data.last_action ?? null) as number | null;
     agent.started = Boolean(data.started);

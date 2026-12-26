@@ -33,6 +33,8 @@ export declare function scorePolicies(model: CategoricalModel, qs: Float64Array[
     seed: number;
     learnParams: boolean;
     availableActions: number[] | null;
+    epistemicWeight?: number;
+    pragmaticWeight?: number;
 }): PolicyScore[];
 export declare function policyPrior(model: CategoricalModel, policies: number[][]): Float64Array;
 export declare function learnDirichlet(model: CategoricalModel, observation: number[], qs: Float64Array[], qsPrev: Float64Array[] | null, action: number | null, lr: number, forget: number): void;

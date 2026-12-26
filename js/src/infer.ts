@@ -344,6 +344,8 @@ export function scorePolicies(
     seed: number;
     learnParams: boolean;
     availableActions: number[] | null;
+    epistemicWeight?: number;
+    pragmaticWeight?: number;
   }
 ): PolicyScore[] {
   const nAct = nActions(model);
@@ -374,7 +376,9 @@ export function scorePolicies(
       q = qNext;
     }
     const pragNet = prag - costAcc;
-    const negEfe = pragNet + igS + igP;
+    const wPrag = opts.pragmaticWeight ?? 1;
+    const wEpist = opts.epistemicWeight ?? 1;
+    const negEfe = wPrag * pragNet + wEpist * (igS + igP);
     return {
       actions: pol.slice(),
       efe: -negEfe,

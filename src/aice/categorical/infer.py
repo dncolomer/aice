@@ -285,6 +285,8 @@ def score_policies(
     seed: int,
     learn_params: bool,
     available_actions: Sequence[int] | None,
+    epistemic_weight: float = 1.0,
+    pragmatic_weight: float = 1.0,
 ) -> list[PolicyScore]:
     n_actions = model.n_actions
     policies, _ = enumerate_policies(
@@ -316,7 +318,7 @@ def score_policies(
             cost_acc += float(costs[a])
             q = q_next
         prag_net = prag - cost_acc
-        neg_efe = prag_net + ig_s + ig_p
+        neg_efe = pragmatic_weight * prag_net + epistemic_weight * (ig_s + ig_p)
         scores.append(
             PolicyScore(
                 actions=list(pol),

@@ -1,4 +1,18 @@
-export { CategoricalAgent, type AgentConfig, type StepResult, type PolicyRecord } from "./agent.js";
+export { CategoricalAgent, type AgentConfig, type ResolvedConfig, type StepResult, type PolicyRecord } from "./agent.js";
+export {
+  COMPUTATIONAL_PHENOTYPES,
+  COMPUTATIONAL_PHENOTYPE_IDS,
+  createPhenotype,
+  getPhenotype,
+  isComputationalPhenotypeId,
+  listPhenotypes,
+  phenotypeToAgentConfig,
+  resolvePhenotype,
+  validatePhenotype,
+  type ComputationalPhenotype,
+  type ComputationalPhenotypeId,
+  type ComputationalPhenotypeInput,
+} from "./phenotype.js";
 export {
   SCHEMA,
   ModelError,

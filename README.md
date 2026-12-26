@@ -215,3 +215,27 @@ CI runs categorical tests **without** torch, then the full Python suite with CPU
 ## License
 
 MIT. See `LICENSE`.
+
+## Computational Phenotypes
+
+AICE includes first-class `ComputationalPhenotype` specifications grounded in active-inference computational phenotyping (Schwartenbeck & Friston 2016; Friston et al. 2016). A phenotype parameterises an agent's planning horizon, policy precision (`gamma`), epistemic and pragmatic EFE weights, habit prior strength (`E`), and action temperature.
+
+Five built-in presets are exported in both TypeScript and Python:
+
+| Phenotype ID | Horizon | Policy Precision | Epistemic Weight | Pragmatic Weight | Habit Strength | Action Temp |
+|---|---:|---:|---:|---:|---:|---:|
+| `deliberative_planner` | 3 | 16.0 | 1.0 | 1.0 | 0.5 | 0.15 |
+| `epistemic_explorer` | 2 | 8.0 | 2.2 | 0.65 | 0.2 | 0.45 |
+| `habitual_executor` | 1 | 6.0 | 0.25 | 0.85 | 2.5 | 0.15 |
+| `myopic_pragmatist` | 1 | 12.0 | 0.15 | 2.0 | 0.4 | 0.20 |
+| `imprecise_agent` | 2 | 1.2 | 0.7 | 0.7 | 0.3 | 1.10 |
+
+```ts
+import { CategoricalAgent, phenotypeToAgentConfig, tmazeModel } from "aice";
+
+const agent = new CategoricalAgent(
+  tmazeModel(),
+  phenotypeToAgentConfig("epistemic_explorer", { seed: 0 })
+);
+const result = agent.step(0);
+```
