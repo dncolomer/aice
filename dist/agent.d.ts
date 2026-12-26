@@ -1,26 +1,35 @@
 import { Mulberry32 } from "./math.js";
 import { type CategoricalModel, type ModelJson } from "./model.js";
+import { type ComputationalPhenotype, type ComputationalPhenotypeId } from "./phenotype.js";
 export interface AgentConfig {
     seed?: number;
     horizon?: number;
     policyPrecision?: number;
+    epistemicWeight?: number;
+    pragmaticWeight?: number;
+    habitPriorStrength?: number;
     actionTemperature?: number;
     learning?: boolean;
     learningRate?: number;
     forget?: number;
     maxPolicies?: number;
     inferenceIterations?: number;
+    phenotype?: ComputationalPhenotype | ComputationalPhenotypeId | string;
 }
 export interface ResolvedConfig {
     seed: number;
     horizon: number;
     policyPrecision: number;
+    epistemicWeight: number;
+    pragmaticWeight: number;
+    habitPriorStrength: number;
     actionTemperature: number;
     learning: boolean;
     learningRate: number;
     forget: number;
     maxPolicies: number;
     inferenceIterations: number;
+    phenotypeId?: string;
 }
 export interface PolicyRecord {
     actions: number[];
